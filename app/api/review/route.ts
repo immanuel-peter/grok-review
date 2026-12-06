@@ -12,8 +12,8 @@ import {
 import { buildReviewCacheKey, computePromptHash } from "@/lib/review-context";
 import {
   renderReviewMarkdown,
+  ReviewStatsSchema,
   StructuredReviewSchema,
-  type ReviewStats,
   type ReviewStreamEvent,
 } from "@/lib/structured-review";
 
@@ -115,11 +115,12 @@ export async function POST(request: Request): Promise<Response> {
     const cached = await getCachedReview(cacheKey);
     const cachedReview = StructuredReviewSchema.safeParse(cached?.reviewJson);
     if (cachedReview.success) {
+      const cachedStats = ReviewStatsSchema.safeParse(cached?.reviewStats);
       const event: ReviewStreamEvent = {
         type: "review",
         review: cachedReview.data,
         cached: true,
-        stats: (cached?.reviewStats as ReviewStats | null) ?? null,
+        stats: cachedStats.success ? cachedStats.data : null,
         reviewedAt: (cached?.updatedAt ?? new Date()).toISOString(),
       };
       return new Response(`${JSON.stringify(event)}\n`, {

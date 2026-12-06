@@ -102,7 +102,12 @@ export function renderReviewMarkdown(review: StructuredReview): string {
   return sections.join("\n\n");
 }
 
-export type ReviewStats = { tokens: number; durationMs: number };
+export const ReviewStatsSchema = z.object({
+  tokens: z.number(),
+  durationMs: z.number(),
+});
+
+export type ReviewStats = z.infer<typeof ReviewStatsSchema>;
 
 export type ReviewStreamEvent =
   | { type: "log"; message: string }

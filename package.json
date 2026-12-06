@@ -11,6 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "tsx --test",
     "review:local": "tsx --env-file-if-exists=.env.local scripts/review-pr.mts"
   },
   "dependencies": {
