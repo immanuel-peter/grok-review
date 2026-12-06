@@ -1,6 +1,7 @@
 import { fetchPullRequestWithFiles } from "@/lib/github";
 import {
   buildReviewAgentPrompt,
+  getReviewModel,
   REVIEW_AGENT_INSTRUCTIONS,
   runReviewAgent,
 } from "@/lib/review-agent";
@@ -33,8 +34,6 @@ type ValidatedReviewRequest = {
   pullNumber: number;
   forceRefresh: boolean;
 };
-
-const MODEL_ID = process.env.GROK_MODEL?.trim() || "grok-4.5";
 
 function validateRequestBody(payload: ReviewRequestBody): ValidatedReviewRequest | null {
   if (typeof payload.owner !== "string" || typeof payload.repo !== "string") {
@@ -96,18 +95,19 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
+  const modelId = getReviewModel();
   const cacheKey = buildReviewCacheKey({
     owner: validated.owner,
     repo: validated.repo,
     pullRequest: pullData.pullRequest,
     files: pullData.files,
-    model: MODEL_ID,
+    model: modelId,
   });
 
   const headers = {
     "Content-Type": "application/x-ndjson; charset=utf-8",
     "Cache-Control": "no-store",
-    "X-Grokreq-Model": MODEL_ID,
+    "X-Grokreq-Model": modelId,
     "X-Grokreq-Head-Sha": pullData.pullRequest.head.sha,
   };
 
@@ -164,7 +164,7 @@ export async function POST(request: Request): Promise<Response> {
             repo: validated.repo,
             pullNumber: validated.pullNumber,
             headSha: pullData.pullRequest.head.sha,
-            model: MODEL_ID,
+            model: modelId,
             promptHash: computePromptHash(
               `${REVIEW_AGENT_INSTRUCTIONS}\n${buildReviewAgentPrompt({
                 owner: validated.owner,

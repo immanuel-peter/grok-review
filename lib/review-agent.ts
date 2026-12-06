@@ -17,13 +17,21 @@ import {
   type StructuredReview,
 } from "@/lib/structured-review";
 
-const MODEL_ID = process.env.GROK_MODEL?.trim() || "grok-4.5";
-const REASONING_EFFORT = process.env.GROK_REASONING_EFFORT?.trim() || "low";
+const DEFAULT_MODEL = "grok-4.5";
+const DEFAULT_REASONING_EFFORT = "low";
 const MAX_TURNS = 30;
 const MAX_SUBMIT_REJECTIONS = 2;
 const MAX_COMMAND_TIMEOUT_MS = 30_000;
 const MAX_COMMAND_OUTPUT_CHARS = 20_000;
 const MAX_FILES_IN_PROMPT = 300;
+
+export function getReviewModel(): string {
+  return process.env.GROK_MODEL?.trim() || DEFAULT_MODEL;
+}
+
+export function getReasoningEffort(): string {
+  return process.env.GROK_REASONING_EFFORT?.trim() || DEFAULT_REASONING_EFFORT;
+}
 
 export const REVIEW_AGENT_INSTRUCTIONS = `You are an elite principal engineer reviewing a GitHub pull request.
 
@@ -47,6 +55,7 @@ When done, call submit_review exactly once.
 
 const submitReviewParameters = z.toJSONSchema(StructuredReviewSchema);
 delete submitReviewParameters.$schema;
+export const SUBMIT_REVIEW_SCHEMA_JSON = JSON.stringify(submitReviewParameters);
 
 const TOOLS: Tool[] = [
   { type: "shell", environment: { type: "local" } },
@@ -227,13 +236,13 @@ export async function runReviewAgent(
     for (let turn = 0; turn < MAX_TURNS; turn++) {
       const lastTurn = turn === MAX_TURNS - 1;
       const response = await client.responses.create({
-        model: MODEL_ID,
+        model: getReviewModel(),
         instructions: REVIEW_AGENT_INSTRUCTIONS,
         input,
         tools: TOOLS,
         tool_choice: lastTurn ? { type: "function", name: "submit_review" } : "auto",
         prompt_cache_key: promptCacheKey,
-        reasoning: { effort: REASONING_EFFORT },
+        reasoning: { effort: getReasoningEffort() },
       }, { signal: args.signal });
       log(`turn ${turn + 1}: ${response.usage.input_tokens} in / ${response.usage.output_tokens} out`);
       tokens += response.usage.input_tokens + response.usage.output_tokens;
