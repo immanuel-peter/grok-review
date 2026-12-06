@@ -4,7 +4,7 @@ import {
   buildValidLinesMap,
   type ValidLineMap,
 } from "@/lib/github-app";
-import { runReviewAgent } from "@/lib/review-agent";
+import { getReviewModel, runReviewAgent } from "@/lib/review-agent";
 import {
   filterValidFileComments,
   getReviewEventFromVerdict,
@@ -97,7 +97,7 @@ export async function generateAndPostReview(
       ? `Grok reviewed ${files.length} files, found ${validComments.length} issues. See inline comments.` 
       : "LGTM - no blocking issues found.");
 
-  const bodyWithFooter = `${body}\n\n---\n*Reviewed by Grok • model: ${process.env.GROK_MODEL || "grok-4.5"} • sha: ${headSha.slice(0, 7)}*`;
+  const bodyWithFooter = `${body}\n\n---\n*Reviewed by Grok • model: ${getReviewModel()} • sha: ${headSha.slice(0, 7)}*`;
 
   try {
     const { data } = await octokit.rest.pulls.createReview({
