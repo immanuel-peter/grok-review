@@ -3,6 +3,7 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdir, rm, chown } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const PORT = Number(process.env.PORT || 8080);
 const WORK_ROOT = process.env.SANDBOX_WORK_ROOT || "/work";
@@ -204,11 +205,16 @@ class HttpError extends Error {
   }
 }
 
+export function isBearerAuthorized(header, expectedToken) {
+  if (!expectedToken) return true;
+  if (typeof header !== "string") return false;
+  const actual = Buffer.from(header);
+  const expected = Buffer.from(`Bearer ${expectedToken}`);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
 function authorized(req) {
-  if (!AUTH_TOKEN) return true;
-  const header = req.headers.authorization ?? "";
-  const expected = `Bearer ${AUTH_TOKEN}`;
-  return header.length === expected.length && timingSafeEqual(Buffer.from(header), Buffer.from(expected));
+  return isBearerAuthorized(req.headers.authorization, AUTH_TOKEN);
 }
 
 async function readJson(req) {
@@ -256,16 +262,22 @@ const server = createServer(async (req, res) => {
   }
 });
 
-setInterval(() => {
-  const cutoff = Date.now() - WORKSPACE_TTL_MS;
-  for (const workspace of workspaces.values()) {
-    if (workspace.createdAt < cutoff) void destroyWorkspace(workspace.id);
-  }
-}, 60_000).unref();
+const isMain =
+  Boolean(process.argv[1]) &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 
-await rm(WORK_ROOT, { recursive: true, force: true }).catch(() => {});
-await mkdir(WORK_ROOT, { recursive: true });
+if (isMain) {
+  setInterval(() => {
+    const cutoff = Date.now() - WORKSPACE_TTL_MS;
+    for (const workspace of workspaces.values()) {
+      if (workspace.createdAt < cutoff) void destroyWorkspace(workspace.id);
+    }
+  }, 60_000).unref();
 
-server.listen(PORT, () => {
-  console.log(`sandbox listening on :${PORT} (per-workspace uids: ${isRoot})`);
-});
+  await rm(WORK_ROOT, { recursive: true, force: true }).catch(() => {});
+  await mkdir(WORK_ROOT, { recursive: true });
+
+  server.listen(PORT, () => {
+    console.log(`sandbox listening on :${PORT} (per-workspace uids: ${isRoot})`);
+  });
+}
