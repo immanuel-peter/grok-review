@@ -1,4 +1,4 @@
-import { buildValidLinesMap } from "@/lib/github-app";
+import { buildValidLinesMap } from "@/lib/diff";
 import { fetchPullRequestWithFiles } from "@/lib/github";
 import { parseGitHubPullUrl } from "@/lib/github-url";
 import { runReviewAgent } from "@/lib/review-agent";

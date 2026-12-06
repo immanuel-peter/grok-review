@@ -1,15 +1,10 @@
 import ReactMarkdown, { type Components } from "react-markdown";
 import { Fragment, useState, type ReactNode } from "react";
 
+import { parsePatch, type DiffRow } from "@/lib/diff";
 import type { StructuredFileComment } from "@/lib/structured-review";
 
 import { GrokMark, SEVERITY_DOT, SEVERITY_LABEL, SEVERITY_TEXT } from "./ui";
-
-type DiffRow =
-  | { kind: "hunk"; text: string }
-  | { kind: "context"; oldLine: number; newLine: number; text: string }
-  | { kind: "add"; newLine: number; text: string }
-  | { kind: "del"; oldLine: number; text: string };
 
 type Side = { line: number; text: string; kind: "context" | "add" | "del" };
 
@@ -18,28 +13,6 @@ type SplitRow =
   | { kind: "pair"; left?: Side; right?: Side };
 
 export type DiffLayout = "unified" | "split";
-
-export function parsePatch(patch: string): DiffRow[] {
-  const rows: DiffRow[] = [];
-  let oldLine = 0;
-  let newLine = 0;
-
-  for (const line of patch.split("\n")) {
-    if (line.startsWith("@@")) {
-      const match = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(line);
-      oldLine = match ? Number(match[1]) : 0;
-      newLine = match ? Number(match[2]) : 0;
-      rows.push({ kind: "hunk", text: line });
-    } else if (line.startsWith("+")) {
-      rows.push({ kind: "add", newLine: newLine++, text: line.slice(1) });
-    } else if (line.startsWith("-")) {
-      rows.push({ kind: "del", oldLine: oldLine++, text: line.slice(1) });
-    } else if (!line.startsWith("\\")) {
-      rows.push({ kind: "context", oldLine: oldLine++, newLine: newLine++, text: line.slice(1) });
-    }
-  }
-  return rows;
-}
 
 function toSplitRows(rows: DiffRow[]): SplitRow[] {
   const out: SplitRow[] = [];
