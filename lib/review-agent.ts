@@ -8,10 +8,11 @@ import {
 } from "@xai-official/sdk";
 import { z } from "zod";
 
-import { buildValidLinesMap } from "@/lib/github-app";
+import { buildValidLinesMap } from "@/lib/diff";
 import type { GitHubPullRequest, GitHubPullRequestFile } from "@/lib/github";
 import { createSandboxWorkspace, type SandboxWorkspace } from "@/lib/sandbox";
 import {
+  filterValidFileComments,
   StructuredReviewSchema,
   type ReviewStats,
   type StructuredReview,
@@ -269,9 +270,20 @@ export async function runReviewAgent(
 
         const checked = checkSubmission(call, files);
         if ("review" in checked && (checked.problems.length === 0 || rejections >= MAX_SUBMIT_REJECTIONS || lastTurn)) {
-          log(`submitted: verdict=${checked.review.verdict}, ${checked.review.file_comments.length} file comments`);
+          const review =
+            checked.problems.length === 0
+              ? checked.review
+              : {
+                  ...checked.review,
+                  file_comments: filterValidFileComments(
+                    checked.review.file_comments,
+                    buildValidLinesMap(files),
+                    new Set(files.map((f) => f.filename)),
+                  ),
+                };
+          log(`submitted: verdict=${review.verdict}, ${review.file_comments.length} file comments`);
           return {
-            review: checked.review,
+            review,
             stats: { tokens, durationMs: Date.now() - startedAt },
           };
         }

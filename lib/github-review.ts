@@ -3,7 +3,7 @@ import type { Octokit } from "octokit";
 import {
   buildValidLinesMap,
   type ValidLineMap,
-} from "@/lib/github-app";
+} from "@/lib/diff";
 import { runReviewAgent } from "@/lib/review-agent";
 import {
   filterValidFileComments,

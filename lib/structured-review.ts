@@ -1,8 +1,6 @@
 import { z } from "zod";
 
-import { type ValidLineMap } from "@/lib/github-app";
-
-// ─── Schema for structured output ───
+import type { ValidLineMap } from "@/lib/diff";
 
 export const StructuredFileCommentSchema = z.object({
   path: z.string().min(1),
@@ -43,33 +41,33 @@ export function filterValidFileComments(
       continue;
     }
 
-    if (!validLines.has(c.line)) {
-      // Try to snap to nearest valid line within ±5
+    let line = c.line;
+    if (!validLines.has(line)) {
       let snapped: number | null = null;
       for (let delta = 1; delta <= 5; delta++) {
-        if (validLines.has(c.line + delta)) {
-          snapped = c.line + delta;
+        if (validLines.has(line + delta)) {
+          snapped = line + delta;
           break;
         }
-        if (validLines.has(c.line - delta)) {
-          snapped = c.line - delta;
+        if (validLines.has(line - delta)) {
+          snapped = line - delta;
           break;
         }
       }
       if (snapped === null) {
         console.warn(
-          `Skipping comment for ${c.path}:${c.line} - not in diff and no nearby line`,
+          `Skipping comment for ${c.path}:${line} - not in diff and no nearby line`,
         );
         continue;
       }
-      c.line = snapped;
+      line = snapped;
     }
 
-    const dedupKey = `${c.path}:${c.line}:${c.body.slice(0, 50)}`;
+    const dedupKey = `${c.path}:${line}:${c.body.slice(0, 50)}`;
     if (seen.has(dedupKey)) continue;
     seen.add(dedupKey);
 
-    out.push(c);
+    out.push(line === c.line ? c : { ...c, line });
   }
 
   return out;
