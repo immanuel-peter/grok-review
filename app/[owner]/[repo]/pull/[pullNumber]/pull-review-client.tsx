@@ -204,13 +204,23 @@ export function PullReviewClient({
         const handleLine = (line: string) => {
           if (!line.trim()) return;
           const event = JSON.parse(line) as ReviewStreamEvent;
-          if (event.type === "log") setLogs((cur) => [...cur, event.message]);
-          else if (event.type === "review") {
-            setResult({ review: event.review, stats: event.stats, reviewedAt: event.reviewedAt });
-            setExpandedFiles(
-              (cur) => new Set([...cur, ...event.review.file_comments.map((c) => c.path)]),
-            );
-          } else throw new Error(event.message);
+          switch (event.type) {
+            case "log":
+              setLogs((cur) => [...cur, event.message]);
+              break;
+            case "review":
+              setResult({ review: event.review, stats: event.stats, reviewedAt: event.reviewedAt });
+              setExpandedFiles(
+                (cur) => new Set([...cur, ...event.review.file_comments.map((c) => c.path)]),
+              );
+              break;
+            case "error":
+              throw new Error(event.message);
+            default: {
+              const exhaustive: never = event;
+              throw new Error(`Unhandled stream event: ${JSON.stringify(exhaustive)}`);
+            }
+          }
         };
 
         while (true) {

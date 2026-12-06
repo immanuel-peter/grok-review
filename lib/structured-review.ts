@@ -75,15 +75,20 @@ export function filterValidFileComments(
   return out;
 }
 
-export function getReviewEventFromVerdict(verdict: StructuredReview["verdict"]): "APPROVE" | "COMMENT" | "REQUEST_CHANGES" {
+export function getReviewEventFromVerdict(
+  verdict: StructuredReview["verdict"],
+): "APPROVE" | "COMMENT" | "REQUEST_CHANGES" {
   switch (verdict) {
     case "approve":
       return "APPROVE";
     case "request_changes":
       return "REQUEST_CHANGES";
     case "comment":
-    default:
       return "COMMENT";
+    default: {
+      const exhaustive: never = verdict;
+      throw new Error(`Unhandled review verdict: ${String(exhaustive)}`);
+    }
   }
 }
 

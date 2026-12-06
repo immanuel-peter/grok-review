@@ -10,7 +10,7 @@ import {
   getReviewEventFromVerdict,
   type StructuredReview,
 } from "@/lib/structured-review";
-import type { GitHubPullRequestFile } from "@/lib/github";
+import type { GitHubPullRequest, GitHubPullRequestFile } from "@/lib/github";
 
 export type PostReviewArgs = {
   octokit: Octokit;
@@ -18,9 +18,10 @@ export type PostReviewArgs = {
   repo: string;
   pullNumber: number;
   headSha: string;
+  pullRequest: GitHubPullRequest;
   files: GitHubPullRequestFile[];
   githubToken: string;
-  structuredReview?: StructuredReview; // if already generated
+  structuredReview?: StructuredReview;
 };
 
 export type PostReviewResult = {
@@ -31,24 +32,7 @@ export type PostReviewResult = {
 };
 
 export async function generateAndPostReview(
-  args: PostReviewArgs & {
-    owner: string;
-    repo: string;
-    pullRequest: {
-      number: number;
-      title: string;
-      body: string | null;
-      html_url: string;
-      state: string;
-      draft: boolean;
-      user: { login: string };
-      head: { sha: string; ref: string };
-      base: { ref: string; sha: string };
-      additions: number;
-      deletions: number;
-      changed_files: number;
-    };
-  },
+  args: PostReviewArgs,
 ): Promise<PostReviewResult> {
   const {
     octokit,
@@ -105,7 +89,7 @@ export async function generateAndPostReview(
       repo,
       pull_number: pullNumber,
       commit_id: headSha,
-      event: event as "APPROVE" | "REQUEST_CHANGES" | "COMMENT",
+      event,
       body: bodyWithFooter,
       comments: validComments.map((c) => ({
         path: c.path,
