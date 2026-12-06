@@ -88,7 +88,6 @@ This closes the browser session, kills the dev server's process group by the PID
 
 ## Gotchas
 
-- **Dev mode runs every review twice.** React Strict Mode mounts the page's effect twice and the first `/api/review` fetch isn't aborted, so an uncached load starts two Grok runs (two `workspace` lines in the log, two `POST /api/review`). Production builds don't do this. Budget for it, or load the PR once and let the cache absorb the rest.
 - **The clipboard is blocked in headless Chrome.** To check a Copy button, spy on the write first, then read what was copied:
   `agent-browser eval 'window.__copied=[];navigator.clipboard.writeText=async t=>{window.__copied.push(t)}'`, click the button, then `agent-browser eval 'window.__copied[0]'`.
 - **`agent-browser wait --text` doesn't match `title` or `aria-label`, and `find text` misses the CSS-capitalized `unified`/`split` buttons.** Wait on a selector, and use `find role button --name`.

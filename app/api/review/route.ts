@@ -86,8 +86,12 @@ export async function POST(request: Request): Promise<Response> {
       validated.owner,
       validated.repo,
       validated.pullNumber,
+      { signal: request.signal },
     );
   } catch (error) {
+    if (request.signal.aborted) {
+      return new Response(null, { status: 499 });
+    }
     return jsonError(
       error instanceof Error
         ? `Could not load pull request from GitHub: ${error.message}`
@@ -179,11 +183,13 @@ export async function POST(request: Request): Promise<Response> {
           });
         }
       } catch (error) {
-        console.error("Review agent failed", error);
-        send({
-          type: "error",
-          message: error instanceof Error ? error.message : "Review failed.",
-        });
+        if (!request.signal.aborted) {
+          console.error("Review agent failed", error);
+          send({
+            type: "error",
+            message: error instanceof Error ? error.message : "Review failed.",
+          });
+        }
       }
 
       try {

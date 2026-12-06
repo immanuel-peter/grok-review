@@ -27,4 +27,4 @@ Proof: the URL after submit, and a screenshot of the PR page header showing the 
 
 ## Gotchas
 
-- Submitting a PR that isn't cached starts a paid review the moment the page loads (twice in dev, see SKILL.md). Use a cached PR (`doctor.sh` lists them) unless the review itself is under test.
+- Submitting a PR that isn't cached starts a paid review the moment the page loads. Use a cached PR (`doctor.sh` lists them) unless the review itself is under test.
