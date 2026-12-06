@@ -38,6 +38,5 @@ Proof: the loading screenshot with log lines, the done screenshot, and the event
 
 ## Gotchas
 
-- In dev an uncached page load fires two reviews (Strict Mode). Re-run is a click, so it fires only one.
 - `vercel/ms#250` finishes in about 10 seconds, so take the loading screenshot within about 3 seconds of the click.
 - If you change the event shape, change `app/api/review/route.ts` and `pull-review-client.tsx` together (see AGENTS.md).

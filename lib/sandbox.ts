@@ -9,7 +9,7 @@ export type SandboxWorkspace = {
   headSha: string;
   exec(
     commands: string[],
-    options?: { timeoutMs?: number; maxOutputLength?: number },
+    options?: { timeoutMs?: number; maxOutputLength?: number; signal?: AbortSignal },
   ): Promise<ShellResult[]>;
   destroy(): Promise<void>;
 };
@@ -24,6 +24,7 @@ async function sandboxRequest<T>(
   method: string,
   path: string,
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const token = process.env.SANDBOX_TOKEN?.trim();
   const response = await fetch(`${getSandboxUrl()}${path}`, {
@@ -33,6 +34,7 @@ async function sandboxRequest<T>(
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
   });
 
   const payload = (await response.json().catch(() => null)) as
@@ -52,27 +54,32 @@ export async function createSandboxWorkspace({
   pullNumber,
   baseSha,
   githubToken,
+  signal,
 }: {
   owner: string;
   repo: string;
   pullNumber: number;
   baseSha: string;
   githubToken?: string;
+  signal?: AbortSignal;
 }): Promise<SandboxWorkspace> {
   const { id, headSha } = await sandboxRequest<{ id: string; headSha: string }>(
     "POST",
     "/workspaces",
     { owner, repo, pullNumber, baseSha, githubToken },
+    signal,
   );
 
   return {
     id,
     headSha,
     async exec(commands, options = {}) {
+      const { signal: execSignal, ...rest } = options;
       const { results } = await sandboxRequest<{ results: ShellResult[] }>(
         "POST",
         `/workspaces/${id}/exec`,
-        { commands, ...options },
+        { commands, ...rest },
+        execSignal,
       );
       return results;
     },

@@ -52,10 +52,14 @@ function githubHeaders(): HeadersInit {
   return headers;
 }
 
-async function fetchGitHubJson<T>(url: string): Promise<T> {
+async function fetchGitHubJson<T>(
+  url: string,
+  signal?: AbortSignal,
+): Promise<T> {
   const response = await fetch(url, {
     headers: githubHeaders(),
     cache: "no-store",
+    signal,
   });
 
   if (!response.ok) {
@@ -72,9 +76,11 @@ export async function fetchPullRequestWithFiles(
   owner: string,
   repo: string,
   pullNumber: number,
+  options?: { signal?: AbortSignal },
 ): Promise<PullRequestWithFiles> {
   const pullRequest = await fetchGitHubJson<GitHubPullRequest>(
     `${GITHUB_API_BASE}/repos/${owner}/${repo}/pulls/${pullNumber}`,
+    options?.signal,
   );
 
   const files: GitHubPullRequestFile[] = [];
@@ -82,6 +88,7 @@ export async function fetchPullRequestWithFiles(
   for (let page = 1; files.length < MAX_FILES; page += 1) {
     const batch = await fetchGitHubJson<GitHubPullRequestFile[]>(
       `${GITHUB_API_BASE}/repos/${owner}/${repo}/pulls/${pullNumber}/files?per_page=100&page=${page}`,
+      options?.signal,
     );
 
     if (batch.length === 0) {

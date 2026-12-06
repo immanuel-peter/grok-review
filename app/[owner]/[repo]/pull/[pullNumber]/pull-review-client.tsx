@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   renderReviewMarkdown,
@@ -171,8 +171,14 @@ export function PullReviewClient({
     return next;
   };
 
+  const abortRef = useRef<AbortController | null>(null);
+
   const runReview = useCallback(
     async (forceRefresh = false) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       setError(null);
       setResult(null);
       setLogs([]);
@@ -184,6 +190,7 @@ export function PullReviewClient({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ owner, repo, pullNumber, forceRefresh }),
+          signal: controller.signal,
         });
 
         if (!response.ok) {
@@ -202,7 +209,7 @@ export function PullReviewClient({
         let buffered = "";
 
         const handleLine = (line: string) => {
-          if (!line.trim()) return;
+          if (!line.trim() || controller.signal.aborted) return;
           const event = JSON.parse(line) as ReviewStreamEvent;
           if (event.type === "log") setLogs((cur) => [...cur, event.message]);
           else if (event.type === "review") {
@@ -223,11 +230,14 @@ export function PullReviewClient({
         }
         handleLine(buffered + decoder.decode());
       } catch (err) {
+        if (controller.signal.aborted) return;
         setError(
           err instanceof Error ? err.message : "Review request failed.",
         );
       } finally {
-        setIsLoading(false);
+        if (abortRef.current === controller) {
+          setIsLoading(false);
+        }
       }
     },
     [owner, pullNumber, repo],
@@ -235,6 +245,9 @@ export function PullReviewClient({
 
   useEffect(() => {
     void runReview(false);
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [runReview]);
 
   const allComments = review?.file_comments ?? [];

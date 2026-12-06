@@ -79,6 +79,7 @@ async function getMergeBaseSha(
   repo: string,
   pullRequest: GitHubPullRequest,
   githubToken?: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   const response = await fetch(
     `https://api.github.com/repos/${owner}/${repo}/compare/${pullRequest.base.sha}...${pullRequest.head.sha}?per_page=1`,
@@ -89,6 +90,7 @@ async function getMergeBaseSha(
         ...(githubToken ? { Authorization: `Bearer ${githubToken}` } : {}),
       },
       cache: "no-store",
+      signal,
     },
   );
   if (!response.ok) {
@@ -139,6 +141,7 @@ async function runShellCall(
   workspace: SandboxWorkspace,
   call: ShellCall,
   log: (message: string) => void,
+  signal?: AbortSignal,
 ): Promise<InputItem> {
   const { commands, timeout_ms, max_output_length } = call.action;
   for (const command of commands) log(`$ ${command}`);
@@ -150,14 +153,16 @@ async function runShellCall(
         max_output_length ?? MAX_COMMAND_OUTPUT_CHARS,
         MAX_COMMAND_OUTPUT_CHARS,
       ),
+      signal,
     })
-    .catch((err: unknown) =>
-      commands.map(() => ({
+    .catch((err: unknown) => {
+      if (signal?.aborted) throw err;
+      return commands.map(() => ({
         stdout: "",
         stderr: err instanceof Error ? err.message : String(err),
         outcome: { type: "exit" as const, exit_code: 1 },
-      })),
-    );
+      }));
+    });
 
   return {
     type: "shell_call_output",
@@ -204,13 +209,14 @@ export async function runReviewAgent(
   const log = args.log ?? (() => {});
   const client = getClient();
 
-  const baseSha = await getMergeBaseSha(owner, repo, pullRequest, githubToken);
+  const baseSha = await getMergeBaseSha(owner, repo, pullRequest, githubToken, args.signal);
   const workspace = await createSandboxWorkspace({
     owner,
     repo,
     pullNumber: pullRequest.number,
     baseSha,
     githubToken,
+    signal: args.signal,
   });
   log(`workspace ${workspace.id} at ${workspace.headSha.slice(0, 7)} (base ${baseSha.slice(0, 7)})`);
 
@@ -254,7 +260,7 @@ export async function runReviewAgent(
       }
 
       input.push(
-        ...(await Promise.all(shellCalls.map((call) => runShellCall(workspace, call, log)))),
+        ...(await Promise.all(shellCalls.map((call) => runShellCall(workspace, call, log, args.signal)))),
       );
 
       for (const call of functionCalls) {
