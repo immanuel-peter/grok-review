@@ -13,5 +13,8 @@ CREATE TABLE IF NOT EXISTS pr_review_cache (
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE pr_review_cache ADD COLUMN IF NOT EXISTS review_json JSONB;
+ALTER TABLE pr_review_cache ADD COLUMN IF NOT EXISTS review_stats JSONB;
+
 CREATE INDEX IF NOT EXISTS pr_review_cache_lookup_idx
   ON pr_review_cache (owner, repo, pull_number, head_sha, model);

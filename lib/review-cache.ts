@@ -1,4 +1,7 @@
+import path from "node:path";
 import postgres from "postgres";
+
+const SCHEMA_PATH = path.join(process.cwd(), "db.sql");
 
 type CacheRow = {
   cache_key: string;
@@ -103,40 +106,13 @@ async function ensureSchema(): Promise<boolean> {
   }
 
   if (!global.__grokreqSchemaReadyPromise) {
-    global.__grokreqSchemaReadyPromise = (async () => {
-      await sql`
-        CREATE TABLE IF NOT EXISTS pr_review_cache (
-          cache_key TEXT PRIMARY KEY,
-          owner TEXT NOT NULL,
-          repo TEXT NOT NULL,
-          pull_number INTEGER NOT NULL,
-          head_sha TEXT NOT NULL,
-          model TEXT NOT NULL,
-          prompt_hash TEXT NOT NULL,
-          review_markdown TEXT NOT NULL,
-          review_json JSONB,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-      `;
-
-      await sql`
-        ALTER TABLE pr_review_cache ADD COLUMN IF NOT EXISTS review_json JSONB
-      `;
-
-      await sql`
-        ALTER TABLE pr_review_cache ADD COLUMN IF NOT EXISTS review_stats JSONB
-      `;
-
-      await sql`
-        CREATE INDEX IF NOT EXISTS pr_review_cache_lookup_idx
-        ON pr_review_cache (owner, repo, pull_number, head_sha, model)
-      `;
-    })().catch((error) => {
-      // Allow a later request to retry schema setup if this attempt fails.
-      global.__grokreqSchemaReadyPromise = undefined;
-      throw error;
-    });
+    global.__grokreqSchemaReadyPromise = sql
+      .file(SCHEMA_PATH)
+      .then(() => undefined)
+      .catch((error) => {
+        global.__grokreqSchemaReadyPromise = undefined;
+        throw error;
+      });
   }
 
   await global.__grokreqSchemaReadyPromise;
