@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { App } from "@octokit/app";
-import { Octokit } from "octokit";
+import { App, type Octokit } from "octokit";
 
 import type { GitHubPullRequest, GitHubPullRequestFile } from "@/lib/github";
 
@@ -48,7 +47,6 @@ export function getGithubApp(): App {
     appId,
     privateKey: normalizePrivateKey(rawPrivateKey),
     webhooks: { secret: webhookSecret },
-    Octokit,
   });
   return cachedApp;
 }
@@ -57,8 +55,7 @@ export async function getInstallationOctokit(
   installationId: number,
 ): Promise<Octokit> {
   const app = getGithubApp();
-  // The App's Octokit now has rest.pulls and paginate because we passed Octokit from "octokit"
-  return (await app.getInstallationOctokit(installationId)) as unknown as Octokit;
+  return app.getInstallationOctokit(installationId);
 }
 
 export function verifyWebhookSignature(
